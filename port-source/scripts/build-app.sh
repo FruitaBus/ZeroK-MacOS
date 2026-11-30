@@ -43,6 +43,9 @@ if [ ! -f build/engine/CMakeCache.txt ] || [ "${RECONFIGURE_ENGINE:-0}" = 1 ] ||
 	printf '%s\n' "$ENGINE_CONFIGURATION" > build/engine/zk-configuration.sha256
 fi
 # Ninja tracks source/header/CMake dependencies; never clean the engine here.
+# Apply reproducible macOS shader fixes to the pinned Recoil checkout.
+# The patcher is idempotent and fails on unexpected upstream source changes.
+uv run --no-project --python python3 python scripts/apply-recoil-graphics-fixes.py
 step 5 "Compile engine and AI modules"
 cmake --build build/engine --parallel "${BUILD_JOBS:-5}" \
 	--target engine-legacy basecontent CircuitAI C-AIInterface 2>&1 | tee build/logs/engine-build.log

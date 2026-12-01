@@ -5,9 +5,15 @@ native trackpad gestures, and crisp Retina text. ZkMacOS packages custom Recoil,
 Chobby, and launcher builds into a self-contained `Zero-K.app` for **macOS 26
 or newer**.
 
-**[Download the DMG](https://github.com/smallketchup82/ZkMacOS/releases/latest)** ·
-[Installation guide](https://github.com/smallketchup82/ZkMacOS/wiki/Installation) ·
-[Wiki](https://github.com/smallketchup82/ZkMacOS/wiki)
+**[Released downloads](https://github.com/FruitaBus/ZeroK-MacOS/releases)** ·
+[Installation guide](https://github.com/FruitaBus/ZeroK-MacOS/wiki/Installation) ·
+[Wiki](https://github.com/FruitaBus/ZeroK-MacOS/wiki)
+
+## F.R.U.I.T. v0.2.0 release-candidate status (December 2026)
+
+The December Zero-K v1.14.10.3 game and macOS compatibility fixes have been tested in an **offline-only** bundled candidate. The public GitHub v0.2.0 draft is **not published** and its older DMG is **not** the tested bundled candidate.
+
+To reproduce the offline candidate from the development checkout and an already patched local game cache, see [the v0.2.0 release gate](../docs/FRUIT-v0.2.0-release-gate.md) and run `bash scripts/build-fruit-v020-offline.sh`. This script fails closed if patches or game data are missing and does not publish artifacts. Do **not** use modified game content in multiplayer. A production Sparkle-signed, multiplayer-safe public release still requires separate validation.
 
 # ⚠️ READ BEFORE PLAYING ⚠️ 
 > 1. **DO NOT send ZkMacOS bug reports to the official Zero-K developers. [File issues in this repository](https://github.com/smallketchup82/ZkMacOS/issues) instead.**

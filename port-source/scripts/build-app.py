@@ -19,7 +19,13 @@ spec.loader.exec_module(libraries)
 build = root / 'build'
 dist = root / 'dist'
 # Local builds without a key can run, but never start an unauthenticated updater.
+offline_rc = os.environ.get('FRUIT_OFFLINE_RC') == '1'
+fruit_data = os.environ.get('FRUIT_DECEMBER_DATA_DIR', '').strip()
+if offline_rc != bool(fruit_data):
+    raise ValueError('Set BOTH FRUIT_OFFLINE_RC=1 and FRUIT_DECEMBER_DATA_DIR for a bundled offline candidate.')
 public_key = os.environ.get('SPARKLE_PUBLIC_ED_KEY', '').strip()
+if offline_rc and public_key:
+    raise ValueError('Offline-only candidate must not advertise the production Sparkle update channel.')
 if public_key and len(base64.b64decode(public_key, validate=True)) != 32:
     raise ValueError('SPARKLE_PUBLIC_ED_KEY must be a base64-encoded 32-byte public key.')
 dist.mkdir(exist_ok=True)
@@ -113,10 +119,12 @@ for size in (16, 32, 128, 256, 512):
         pixels = str(size * density)
         subprocess.run(['sips', '-z', pixels, pixels, str(icon), '--out', str(iconset / name)], check=True, capture_output=True)
 subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources / 'Zero-K.icns')], check=True)
-version = os.environ.get('ZKMACOS_VERSION', '0.1.0')
+version = os.environ.get('ZKMACOS_VERSION', '0.2.0' if offline_rc else '0.1.0')
+if offline_rc and version != '0.2.0':
+    raise ValueError('Offline v0.2.0 RC must use app version 0.2.0.')
 info = {'CFBundleExecutable': 'Zero-K', 'CFBundleIdentifier': 'org.zerok.macos', 'CFBundleName': 'Zero-K',
         'CFBundleDisplayName': 'Zero-K', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version,
-        'CFBundleVersion': os.environ.get('ZKMACOS_BUILD_NUMBER', '1'),
+        'CFBundleVersion': os.environ.get('ZKMACOS_BUILD_NUMBER', '2026120102' if offline_rc else '1'),
         'LSMinimumSystemVersion': '26.0', 'NSHighResolutionCapable': True,
         'LSApplicationCategoryType': 'public.app-category.strategy-games', 'LSSupportsGameMode': True,
         'NSPrefersDisplaySafeAreaCompatibilityMode': False,
@@ -183,6 +191,12 @@ for package in packages:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(name))
 (resources / 'native-dependencies.json').write_text(json.dumps(inventory, indent=2) + '\n')
+if offline_rc:
+    # Copy only verified December game objects, never the maintainer's settings.
+    import runpy
+    seed = runpy.run_path(str(root / 'scripts/seed-fruit-december.py'))['seed']
+    manifest = seed(Path(fruit_data), resources)
+    print('Bundled offline December game:', manifest['objects'], 'Rapid pool objects')
 copy(build / 'client-build.json', resources / 'client-build.json')
 subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(stage)], check=True)
 subprocess.run(['codesign', '--verify', '--deep', '--strict', str(stage)], check=True)

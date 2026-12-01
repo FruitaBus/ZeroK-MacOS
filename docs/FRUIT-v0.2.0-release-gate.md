@@ -19,12 +19,26 @@ Do not move the current draft tag or publish it until the final artifact, appcas
 - `port-source/scripts/build-fruit-v020-offline.sh`: rebuilds app and DMG, mounts the exact DMG, checks signing and entire Rapid pool, and writes a uniquely named test artifact. It does not publish a release.
 - Run `bash scripts/build-fruit-v020-offline.sh` from `port-source/` on Apple Silicon with the already patched December Rapid cache present. This creates an **offline** candidate, not a production-signable public distribution.
 
+## Maintainer test-scope sign-off — 2026-12-01
+**Approved to proceed to final packaging and signing.** The maintainer has accepted v0.2.0 without requiring an actively played, synchronized multiplayer match before release. Do not represent that test as passed.
+
+Evidence reported by the maintainer:
+- Clean second-macOS-user environment: the bundled December game launches and works as intended.
+- December game version, UI shaders, factory plates, ARM64 economy cables, and commander portraits work in gameplay.
+- Live multiplayer lobby discovery and spectating succeeded; features appeared functional in spectator mode.
+- Rebuilt from-source offline DMG passed integrity validation; SHA-256: `611d8baacd388f8ee8e1d08209a9e8fb1cb1e8ee98ccb38b7ce16930e1819137`.
+
+**Known untested behavior:** Participating as a player in a synchronized multiplayer match, including archive identity/checksum interactions and desynchronization over a full match. Spectating is not equivalent to testing that behavior.
+
+**Scope of this sign-off:** Gameplay/installation acceptance for the tested *offline-only candidate*, not blanket certification of multiplayer compatibility, installer signing, Sparkle updates, or the old GitHub draft. Any public release must disclose the untested multiplayer behavior and use an artifact that matches the bundled candidate; do not publish an older DMG.
+
 ## Publication gates
 - [x] Working local December skirmish: UI shaders, factory plates, cables, Tab/share-menu portraits reported working by maintainer.
 - [x] Bundled offline DMG first-launch tested on a separate macOS user account.
 - [x] Commit an opt-in release-candidate bundling recipe with checksum and patch-presence checks.
 - [ ] Move the modified Rapid game content to reproducible, redistributable build inputs **independent of the maintainer's local Rapid cache**, and decide game-content update policy.
-- [ ] Decide and document the multiplayer policy. Modified game content under the official Zero-K name must **not** be assumed compatible with regular multiplayer; the tested candidate is offline-only.
+- [x] Record maintainer acceptance to skip a played multiplayer match; lobby discovery and spectator mode passed. Full multiplayer synchronization is **untested**.
+- [ ] Decide and document the actual release multiplayer policy. Modified game content under the official Zero-K name must **not** be assumed compatible with regular multiplayer; the tested candidate is offline-only.
 - [ ] Produce a clean production build with release CalVer + monotonic CFBundleVersion and Sparkle public key. Sign the matching DMG/appcast with the existing private Ed25519 key; never commit that key.
 - [ ] Mount the **exact final signed DMG** and perform a fresh-account install, skirmish, graphics, Tab, and cable smoke test.
 - [ ] Confirm the final asset SHA256, appcast enclosure bytes/signature, release tag/source commit, licensing/redistribution notices, and update behavior.

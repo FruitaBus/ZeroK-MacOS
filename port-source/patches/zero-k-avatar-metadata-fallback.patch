@@ -1,0 +1,58 @@
+--- a/LuaUI/Widgets/gui_chili_share.lua
++++ b/LuaUI/Widgets/gui_chili_share.lua
+@@ -1095,9 +1095,9 @@
+ 		--Spring.Echo("Using extra info for " .. subject.name)
+ 		clan = playerInfo[subject.name].clan
+ 		icon = playerInfo[subject.name].icon
+ 		badges = playerInfo[subject.name].badges
+-		avatar = playerInfo[subject.name].avatar
++		avatar = playerInfo[subject.name].avatar or avatar
+ 		faction = playerInfo[subject.name].faction
+ 		admin = playerInfo[subject.name].admin
+ 	end
+ 
+@@ -1115,8 +1115,44 @@
+ 	--Spring.Echo("badges: " .. tostring(badges))
+ 	local clanImg = nil
+ 	local avatarImg = nil
+ 	local adminImg = nil
++    -- F.R.U.I.T.: use a visible allied commander's portrait
++    -- only when the player has no lobby avatar.
++    if (not avatar or avatar == "" or avatar == "clogger") and subject.team then
++        local isSpec, fullView = Spring.GetSpectatingState()
++        local allyTeam = select(6, Spring.GetTeamInfo(subject.team, false))
++        local canInspect = fullView or
++            (allyTeam ~= nil and allyTeam == Spring.GetMyAllyTeamID())
++
++        if canInspect then
++            for _, unitID in ipairs(Spring.GetTeamUnits(subject.team) or {}) do
++                local defID = Spring.GetUnitDefID(unitID)
++                local ud = defID and UnitDefs[defID]
++
++                if ud then
++                    local cp = ud.customParams or {}
++                    local name = ud.name or ""
++
++                    local commander =
++                        cp.iscommander == "1" or
++                        cp.iscommander == 1 or
++                        cp.commtype ~= nil or
++                        name:match("^dyn") or
++                        name:match("^comm")
++
++                    if commander then
++                        local pic = "unitpics/" .. name .. ".png"
++                        if VFS.FileExists(pic, VFS.GAME) then
++                            avatar = name
++                            break
++                        end
++                    end
++                end
++            end
++        end
++    end
++
+ 	avatar = avatar or "clogger"
+ 	local rankImg = "LuaUI/Images/LobbyRanks/" .. (icon or "0_0") .. ".png"
+ 	if clan and clan ~= "" then
+ 		clanImg = "LuaUI/Configs/Clans/" .. clan ..".png"

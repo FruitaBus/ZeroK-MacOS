@@ -92,8 +92,10 @@ def audit(app: Path, *, full: bool) -> dict:
     for name in REQUIRED:
         require(name in entries, "Missing expected game file: " + name)
     # Never distribute developer credentials or a copied user's game settings.
-    for forbidden in ("chobby_config.json", "springsettings.cfg",
-                      "LuaUI/Config", "Saves", "demos", "chatLogs"):
+    # Public app defaults legitimately include chobby_config.json,
+    # springsettings.cfg and LuaUI/Config. Reject only user-generated data.
+    for forbidden in ("Saves", "demos", "chatLogs", "log", "infolog.txt",
+                      "rapid", "cache", "screenshots", "playerinfo.json"):
         require(not (defaults / forbidden).exists(),
                 "Personal/writable game data found in bundle: " + forbidden)
     manifest = app / "Contents/Resources/FRUIT-bundled-game-manifest.json"

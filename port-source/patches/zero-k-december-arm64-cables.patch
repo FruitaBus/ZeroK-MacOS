@@ -1,0 +1,301 @@
+--- a/LuaRules/Gadgets/gfx_overdrive_cables.lua
++++ b/LuaRules/Gadgets/gfx_overdrive_cables.lua
+@@ -2138,8 +2138,151 @@
+ 
+ -- Emit two vertices per cable (the two endpoints), each carrying the same
+ -- per-edge payload. The geometry shader expands each line into the wiggly
+ -- ribbon and its twigs at draw time; the CPU side just iterates edges.
++local arm64CableFallback = false
++local arm64RibbonVAO = nil
++local arm64RibbonVBO = nil
++local arm64RibbonVertCount = 0
++
++local function GenerateARM64RibbonTree()
++    local _, fullview = spGetSpectatingState()
++    local verts = {}
++    local k = 0
++
++    local function emit(x, z, cap, appearTime, witherTime, eff, flow, isOwn, slot, ridge, slope, e, t, side)
++        verts[k+1] = x
++        verts[k+2] = z
++        verts[k+3] = ridge and -cap or cap
++        verts[k+4] = appearTime
++        verts[k+5] = witherTime
++        verts[k+6] = eff
++        verts[k+7] = flow
++        verts[k+8] = isOwn
++        verts[k+9] = slot
++        verts[k+10] = slope
++        verts[k+11] = e.px
++        verts[k+12] = e.pz
++        verts[k+13] = e.cx
++        verts[k+14] = e.cz
++        verts[k+15] = t
++        verts[k+16] = side
++        k = k + 16
++    end
++
++    for i = 1, #renderEdges do
++        local e = renderEdges[i]
++        local dx = e.cx - e.px
++        local dz = e.cz - e.pz
++        local length = math.sqrt(dx * dx + dz * dz)
++
++        if length > 0.001 then
++            local cap = max(1, e.capacity or 1)
++            local appearTime = (e.appearFrame or 0) / GAME_SPEED
++            local witherTime = e.witherFrame and (e.witherFrame / GAME_SPEED) or 0
++            local eff = (e.eff or 0) * (e.maxxed and -1 or 1)
++            local flow = e.flow or 0
++            local isOwn = (fullview and 2) or (e.isOwnAlly and 1) or 0
++            local slot = e.slot or -1
++
++            local widthVal = 2.2 + math.min(cap / 200, 1) * 2.0
++            local halfWidth = widthVal * 0.6
++            local nx = -dz / length * halfWidth
++            local nz = dx / length * halfWidth
++
++            local segments = math.min(22, math.max(1, math.ceil(length / 22)))
++
++            for j = 0, segments - 1 do
++                local t0 = j / segments
++                local t1 = (j + 1) / segments
++
++                local x0 = e.px + dx * t0
++                local z0 = e.pz + dz * t0
++                local x1 = e.px + dx * t1
++                local z1 = e.pz + dz * t1
++
++                local function vertex(x, z, ridge, slope, t, side)
++                    emit(x, z, cap, appearTime, witherTime, eff, flow, isOwn, slot, ridge, slope, e, t, side)
++                end
++
++                -- Left slope
++                vertex(x0-nx, z0-nz, false, 0.0, t0, -1.0)
++                vertex(x0, z0, true, 0.0, t0, 0.0)
++                vertex(x1-nx, z1-nz, false, 0.0, t1, -1.0)
++
++                vertex(x1-nx, z1-nz, false, 0.0, t1, -1.0)
++                vertex(x0, z0, true, 0.0, t0, 0.0)
++                vertex(x1, z1, true, 0.0, t1, 0.0)
++
++                -- Right slope
++                vertex(x0, z0, true, 1.0, t0, 0.0)
++                vertex(x0+nx, z0+nz, false, 1.0, t0, 1.0)
++                vertex(x1, z1, true, 1.0, t1, 0.0)
++
++                vertex(x1, z1, true, 1.0, t1, 0.0)
++                vertex(x0+nx, z0+nz, false, 1.0, t0, 1.0)
++                vertex(x1+nx, z1+nz, false, 1.0, t1, 1.0)
++            end
++        end
++    end
++
++
++
++    -- ARM64 V2.6c-R1: native-style twig triangle descriptors.
++    for i = 1, #renderEdges do
++        local e = renderEdges[i]
++        local dx = e.cx - e.px
++        local dz = e.cz - e.pz
++        local length = math.sqrt(dx*dx + dz*dz)
++
++        if length > 1.0 then
++            local cap = max(1, e.capacity or 1)
++            local appearTime = (e.appearFrame or 0) / GAME_SPEED
++            local witherTime = e.witherFrame and (e.witherFrame / GAME_SPEED) or 0
++            local eff = (e.eff or 0) * (e.maxxed and -1 or 1)
++            local flow = e.flow or 0
++            local isOwn = (fullview and 2) or (e.isOwnAlly and 1) or 0
++            local slot = e.slot or -1
++
++            local segments = math.min(22, math.max(1, math.ceil(length / 22)))
++            local expectedTwigs = math.min(3, math.max(0, math.floor(length / 85 + 0.5)))
++
++            local function hash(x, z, seed)
++                local n = math.sin(x*12.9898 + z*78.233 + seed*43.17) * 43758.5453
++                return n - math.floor(n)
++            end
++
++            for twigIdx = 0, expectedTwigs - 1 do
++                if segments >= 2 then
++                    local rawT = 0.15 + (twigIdx + 0.5)*(0.7/expectedTwigs)
++                    local segmentIndex = math.min(
++                        segments-1,
++                        math.max(1, math.floor(rawT*segments + 0.5))
++                    )
++                    local t = segmentIndex / segments
++                    local sx = e.px + dx*t
++                    local sz = e.pz + dz*t
++                    local seed = sx*7.13 + sz*3.77
++
++                    if hash(sx, sz, seed) <= 0.85 then
++                        local parity = (-dx/length > 0) and 1 or -1
++                        local side = ((twigIdx % 2 == 0) and 1 or -1)*parity
++
++                        for v = 0, 11 do
++                            emit(side, 0, cap, appearTime, witherTime,
++                                 eff, flow, isOwn, slot, false, v,
++                                 e, t, 2.0)
++                        end
++                    end
++                end
++            end
++        end
++    end
++
++    return verts, k / 16
++
++end
++
+ local function GenerateOrganicTree()
+ 	local _, fullview = spGetSpectatingState()
+ 	local n = #renderEdges
+ 	if n == 0 then return {}, 0 end
+@@ -2231,8 +2374,10 @@
+ local SHADER_DIR = 'LuaRules/Gadgets/Shaders/'
+ local cableVSSrc = VFS.LoadFile(SHADER_DIR .. 'gfx_overdrive_cables.vert.glsl')
+ local cableGSSrc = VFS.LoadFile(SHADER_DIR .. 'gfx_overdrive_cables.geom.glsl')
+ local cableFSSrc = VFS.LoadFile(SHADER_DIR .. 'gfx_overdrive_cables.frag.glsl')
++local fallbackVSSrc = VFS.LoadFile(SHADER_DIR .. 'gfx_overdrive_cables_fallback.vert.glsl')
++local fallbackFSSrc = VFS.LoadFile(SHADER_DIR .. 'gfx_overdrive_cables_fallback.frag.glsl')
+ 
+ -------------------------------------------------------------------------------------
+ -- Receive data from synced
+ -------------------------------------------------------------------------------------
+@@ -2340,8 +2485,10 @@
+ 							slot = e.slot,
+ 							key = k,
+ 						}
+ 						ghostNeedsRebuild = true
++					else
++						FreeSlot(k)
+ 					end
+ 					existing[k] = nil
+ 				end
+ 			else
+@@ -2457,8 +2604,9 @@
+ 	local tStart = cablePerf and Spring.GetTimer() or nil
+ 	local verts, vertCount = GenerateOrganicTree()
+ 	if vertCount == 0 then
+ 		numCableVerts = 0
++		arm64RibbonVertCount = 0
+ 		needsRebuild = false
+ 		return
+ 	end
+ 
+@@ -2478,8 +2626,44 @@
+ 	vbo:Upload(verts)
+ 	cableVAO = gl.GetVAO()
+ 	if cableVAO then cableVAO:AttachVertexBuffer(vbo) end
+ 	numCableVerts = vertCount
++
++	if arm64CableFallback then
++		arm64RibbonVAO = nil
++		arm64RibbonVBO = nil
++		arm64RibbonVertCount = 0
++
++		local ribbonVerts, ribbonCount = GenerateARM64RibbonTree()
++
++		if ribbonCount > 0 then
++			local ribbonVBO = gl.GetVBO(GL.ARRAY_BUFFER, false)
++
++			if ribbonVBO then
++				ribbonVBO:Define(ribbonCount, {
++					{ id = 0, name = "vertPos", size = 2 },
++					{ id = 1, name = "vertData", size = 3 },
++					{ id = 2, name = "vertGrid", size = 3 },
++					{ id = 3, name = "vertSlot", size = 1 },
++                    { id = 4, name = "vertSlope", size = 1 },
++                    { id = 5, name = "vertCableA", size = 2 },
++                    { id = 6, name = "vertCableB", size = 2 },
++                    { id = 7, name = "vertPath", size = 2 },
++				})
++
++				ribbonVBO:Upload(ribbonVerts)
++
++				local ribbonVAO = gl.GetVAO()
++				if ribbonVAO then
++					ribbonVAO:AttachVertexBuffer(ribbonVBO)
++					arm64RibbonVBO = ribbonVBO
++					arm64RibbonVAO = ribbonVAO
++					arm64RibbonVertCount = ribbonCount
++				end
++			end
++		end
++	end
++
+ 	needsRebuild = false
+ 
+ 	if cablePerf then
+ 		local tEnd = Spring.GetTimer()
+@@ -2522,8 +2706,10 @@
+ 						slot = e.slot,
+ 						key = k,
+ 					}
+ 					ghostNeedsRebuild = true
++				else
++					FreeSlot(k)
+ 				end
+ 				edges[k] = nil
+ 				dropped = true
+ 			end
+@@ -2637,9 +2823,13 @@
+ 	gl.PolygonOffset(CABLE_DEPTH_BIAS_FACTOR, CABLE_DEPTH_BIAS_UNITS)
+ 	-- Live cable pass: opaque (FS writes alpha=1.0). Blending enabled
+ 	-- globally is harmless here since src=1, dst=0 → identity.
+ 	gl.Blending(GL.SRC_ALPHA, GL.ONE_MINUS_SRC_ALPHA)
+-	cableVAO:DrawArrays(GL.LINES, numCableVerts)
++	if arm64CableFallback and arm64RibbonVAO and arm64RibbonVertCount > 0 then
++		arm64RibbonVAO:DrawArrays(GL.TRIANGLES, arm64RibbonVertCount)
++	else
++		cableVAO:DrawArrays(GL.LINES, numCableVerts)
++	end
+ 
+ 	-- Ghost pass: orphaned enemy edges, semi-transparent flat-gray render.
+ 	-- DepthMask off so ghosts don't occlude live cables behind them and so
+ 	-- the alpha-blend composes against terrain without writing depth that
+@@ -2763,8 +2953,9 @@
+ 
+ -------------------------------------------------------------------------------------
+ -- Lifecycle
+ -------------------------------------------------------------------------------------
++
+ 
+ function gadget:Initialize()
+ 	if not gl.CreateShader or not gl.GetVBO or not gl.GetVAO then
+ 		gadgetHandler:RemoveGadget()
+@@ -2796,12 +2987,29 @@
+ 		},
+ 	}, "Cable Forward Shader")
+ 
+ 	if not cableShader:Initialize() then
+-		Spring.Echo("[CableTree] Shader compile failed")
+-		gadgetHandler:RemoveGadget()
+-		return
+-	end
++        Spring.Echo("[CableTree] Geometry shader unavailable; trying ARM64 line shader")
++
++        local fallbackVS = fallbackVSSrc:gsub(
++            "//__ENGINEUNIFORMBUFFERDEFS__", engineUniformBufferDefs)
++        local fallbackFS = fallbackFSSrc:gsub(
++            "//__ENGINEUNIFORMBUFFERDEFS__", engineUniformBufferDefs)
++
++        cableShader = LuaShader({
++            vertex = fallbackVS,
++            fragment = fallbackFS,
++            uniformInt = { heightmapTex = 1 },
++        }, "Cable ARM64 Line Shader")
++
++        if not cableShader:Initialize() then
++            Spring.Echo("[CableTree] ARM64 line shader failed; disabling cable drawing")
++            cableShader = nil
++        else
++            arm64CableFallback = true
++            Spring.Echo("[CableTree] ARM64 fallback mode active")
++        end
++    end
+ 
+ 	-- Shadow-caster variant: the same VS/GS/FS compiled with SHADOW_PASS
+ 	-- defined. The GS swaps cameraViewProj -> shadowViewProj and skips the
+ 	-- coverage SSBO update; the FS trims to own/spectator cables and writes

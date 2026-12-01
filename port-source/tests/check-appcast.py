@@ -37,7 +37,7 @@ class AppcastChecks(unittest.TestCase):
         self.tool = root / '.cache/sparkle-2.10.1/bin/sign_update'
 
     def generate(self):
-        return appcast.generate_appcast(self.directory, self.tool, self.secret, 'smallketchup82/ZkMacOS')
+        return appcast.generate_appcast(self.directory, self.tool, self.secret, 'FruitaBus/ZeroK-MacOS')
 
     def test_signed_feed_and_exact_release_asset(self):
         feed = self.generate()
@@ -45,7 +45,7 @@ class AppcastChecks(unittest.TestCase):
         self.assertEqual(item.find('{' + appcast.SPARKLE + '}version').text, '123')
         self.assertEqual(item.find('{' + appcast.SPARKLE + '}minimumSystemVersion').text, '26.0')
         enclosure = item.find('enclosure')
-        self.assertEqual(enclosure.get('url'), 'https://github.com/smallketchup82/ZkMacOS/releases/download/202610.28.0/' + appcast.ASSET)
+        self.assertEqual(enclosure.get('url'), 'https://github.com/FruitaBus/ZeroK-MacOS/releases/download/202610.28.0/' + appcast.ASSET)
         dmg = (self.directory / appcast.ASSET).read_bytes()
         self.assertEqual(int(enclosure.get('length')), len(dmg))
         signature = base64.b64decode(enclosure.get('{' + appcast.SPARKLE + '}edSignature'))

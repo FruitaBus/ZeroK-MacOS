@@ -123,7 +123,7 @@ info = {'CFBundleExecutable': 'Zero-K', 'CFBundleIdentifier': 'org.zerok.macos',
         'LSArchitecturePriority': ['arm64'], 'LSUIElement': True, 'CFBundleIconFile': 'Zero-K.icns',
         'NSHumanReadableCopyright': 'Zero-K contributors; see Resources/licenses'}
 if public_key:
-    info.update({'SUFeedURL': 'https://github.com/smallketchup82/ZkMacOS/releases/latest/download/appcast.xml',
+    info.update({'SUFeedURL': 'https://github.com/FruitaBus/ZeroK-MacOS/releases/latest/download/appcast.xml',
                  'SUPublicEDKey': public_key, 'SUEnableAutomaticChecks': True,
                  'SUAutomaticallyUpdate': False, 'SUVerifyUpdateBeforeExtraction': True,
                  'SURequireSignedFeed': True})

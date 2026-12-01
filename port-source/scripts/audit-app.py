@@ -72,7 +72,7 @@ if 'SUPublicEDKey' in info:
             raise ValueError('Wrong public key length')
     except (ValueError, TypeError):
         errors.append('Invalid Sparkle public key')
-    if info.get('SUFeedURL') != 'https://github.com/smallketchup82/ZkMacOS/releases/latest/download/appcast.xml':
+    if info.get('SUFeedURL') != 'https://github.com/FruitaBus/ZeroK-MacOS/releases/latest/download/appcast.xml':
         errors.append('Unexpected Sparkle release feed')
     for key in ('SUVerifyUpdateBeforeExtraction', 'SURequireSignedFeed'):
         if info.get(key) is not True:

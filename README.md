@@ -3,7 +3,8 @@
 This repository is the **source and patch reference kit** for a tested standalone
 Apple Silicon build of Zero-K, **not an official Zero-K project release**.
 
-_Mini Patch 11-27-26: I expanded the Zero-K macOS GitHub repository with new build documentation, contributor guidelines, prerequisite checks, Chobby save-loading patch tools, and automated regression tests. These additions make it easier for developers to explore the source code, contribute improvements, and work toward building the game independently on Apple Silicon Macs._
+__Small Announcement:_
+As expressed in the Zero-K Discord, the F.R.U.I.T MacOS build of the game along with subsequent mods have been built with the help of AI. The intended goal is to make all development upkept by the community in the near future. Want to help? DM me on Discord, look for FruitaBus 🤙🏽_
 
 # Contributions and collaboration are welcome!
 

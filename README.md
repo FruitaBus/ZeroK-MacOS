@@ -19,6 +19,14 @@ As expected, since this isn't a "licensed" game, you'll get the security popup u
 - Tested binary DMG SHA-256: `b7e5cc0282b996916a732d58108686975d75a22bbb8af9a3348fc962f49481fb`
 - Tested `spring` SHA-256: `0d6f38583ae50190c6abbe59b7637b11578516e0de909e0c0962fc25114c4b66`
 
+
+## F.R.U.I.T. Industries mods (Windows and macOS)
+
+**Advanced Tanks** is the consolidated mod project, containing all six custom units. The latest prepared mod targets Zero-K v1.14.12.5 independently of the macOS port's release cycle.
+
+- [Advanced Tanks — installation and compatibility guide](Mods/Advanced-Tanks/README.md)
+- [Repository releases](https://github.com/FruitaBus/ZeroK-MacOS/releases) — mod assets are pending upload under `advanced-tanks-v0.4.2`.
+
 ## Build from source
 
 Want to compile the macOS version yourself? Start with our [simple build guide](BUILD-FROM-SOURCE.md). The current build process is experimental and is not yet a verified reproduction of the published DMG.

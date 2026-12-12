@@ -22,10 +22,13 @@ As expected, since this isn't a "licensed" game, you'll get the security popup u
 
 ## F.R.U.I.T. Industries mods (Windows and macOS)
 
-**Advanced Tanks** is the consolidated mod project, containing all six custom units. The latest prepared mod targets Zero-K v1.14.12.5 independently of the macOS port's release cycle.
+**Advanced Tanks v0.4.2** is the current consolidated mod, containing Sabre, Cyclops Mk II, Redoubt, Ragnarök, Last Resort and Orthrus. Target base game: **Zero-K v1.14.12.5**. The mod is maintained independently of the macOS port.
 
-- [Advanced Tanks — installation and compatibility guide](Mods/Advanced-Tanks/README.md)
-- [Repository releases](https://github.com/FruitaBus/ZeroK-MacOS/releases) — mod assets are pending upload under `advanced-tanks-v0.4.2`.
+- [Download Advanced Tanks SDZ](https://github.com/FruitaBus/ZeroK-MacOS/releases/download/advanced-tanks-v0.4.2/FRUIT-Advanced-Tanks-v0.4.2.sdz)
+- [Mod release, source ZIP and checksums](https://github.com/FruitaBus/ZeroK-MacOS/releases/tag/advanced-tanks-v0.4.2)
+- [Installation and compatibility guide](Mods/Advanced-Tanks/README.md)
+
+All future mod releases will be hosted in this repository. Standalone mod repositories are historical only. Do not install multiple F.R.U.I.T. packages together. Full gameplay regression testing remains outstanding.
 
 ## Build from source
 

@@ -101,8 +101,8 @@ def preflight(args):
     if subprocess.check_output(['uname', '-m'], text=True).strip() != 'arm64' or sys.platform != 'darwin':
         raise ValueError('Local releases require an Apple Silicon Mac.')
     branch = subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()
-    if branch != 'main' and not (args.check and branch == 'sparkle-production-bootstrap'):
-        raise ValueError('Switch to main before creating a release; the Sparkle branch allows --check only.')
+    if branch != 'main' and not ((args.check or args.prepare_only) and branch == 'sparkle-production-bootstrap'):
+        raise ValueError('Switch to main before creating a release; the Sparkle branch allows --check or --prepare-only only.')
     if subprocess.check_output(['git', 'status', '--porcelain'], text=True).strip():
         raise ValueError('Commit and push the working-tree changes before creating a release.')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
@@ -111,6 +111,12 @@ def preflight(args):
         raise ValueError('Local branch must match GitHub. Push or pull before releasing.')
     if args.notes_file and not args.notes_file.is_file():
         raise ValueError('Release notes file does not exist: ' + str(args.notes_file))
+    if os.environ.get('FRUIT_OFFLINE_RC') or os.environ.get('FRUIT_DECEMBER_DATA_DIR'):
+        raise ValueError('Unset offline-candidate environment variables before preparing a signed release.')
+    if not args.check:
+        for tool in ('msbuild', 'pkg-config', 'dsymutil'):
+            if not shutil.which(tool):
+                raise ValueError(f'Missing {tool}; check the build prerequisites in Brewfile.')
     public_key = os.environ.get('SPARKLE_PUBLIC_ED_KEY') or subprocess.check_output(
         ['gh', 'variable', 'get', 'SPARKLE_PUBLIC_ED_KEY', '--repo', REPOSITORY], text=True).strip()
     private_key = os.environ.get('SPARKLE_PRIVATE_ED_KEY') or args.private_key_file.expanduser().read_text().strip()

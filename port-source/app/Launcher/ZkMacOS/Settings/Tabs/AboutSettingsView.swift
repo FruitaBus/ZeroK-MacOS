@@ -22,14 +22,14 @@ struct AboutSettingsView: View {
                     .accessibilityLabel("Zero-K eclipse logo")
 
                 VStack(spacing: 2) {
-                    Text("ZkMacOS")
+                    Text("F.R.U.I.T.")
                         .font(.title2.bold())
                     if launcher.updateChannel == .preRelease {
                         Text("Pre-release channel")
                             .font(.caption.bold())
                             .foregroundStyle(.orange)
                     }
-                    Text("By smallketchup82")
+                    Text("Experimental fork of ZkMacOS by Neo-K-Labs")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -42,7 +42,7 @@ struct AboutSettingsView: View {
                             .frame(width: 18, height: 15)
                     }
 
-                    aboutLink("GitHub repository", url: "https://github.com/Neo-K-Labs/ZkMacOS") {
+                    aboutLink("FRUIT GitHub repository", url: "https://github.com/FruitaBus/ZeroK-MacOS") {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
                     }
 

@@ -51,7 +51,7 @@ struct GeneralSettingsView: View {
             }
 
             Section("Updates") {
-                Toggle("Install updates automatically", isOn: Binding(
+                Toggle("Check for updates automatically", isOn: Binding(
                     get: { launcher.automaticChecks },
                     set: { launcher.setAutomaticChecks($0) }
                 ))
@@ -85,26 +85,7 @@ struct GeneralSettingsView: View {
 
     private var developerSettings: some View {
         Section("Developer") {
-            Picker("Update channel", selection: Binding(
-                get: { launcher.updateChannel },
-                set: launcher.setUpdateChannel
-            )) {
-                Text("Stable").tag(UpdateChannel.stable)
-                Text("Pre-release").tag(UpdateChannel.preRelease)
-            }
-            .pickerStyle(.segmented)
-            .disabled(!launcher.canChangeChannel)
-            Group {
-                if !launcher.canChangeChannel {
-                    Text("Wait for the current update to finish before changing channels.")
-                } else if !launcher.updatesAvailable {
-                    Text("In-app updates are available in signed releases.")
-                } else {
-                    Text("Pre-release includes experimental builds. Switching back to Stable won’t downgrade this app.")
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            Text("FRUIT uses one production update channel.")
 
             Toggle("Skip version checks for the next game launch", isOn: Binding(
                 get: { launcher.skipNextLaunch },

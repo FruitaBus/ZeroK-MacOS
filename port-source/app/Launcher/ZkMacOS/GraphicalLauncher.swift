@@ -117,7 +117,7 @@ final class GraphicalLauncher: NSObject, NSApplicationDelegate, ObservableObject
         self.fetchRequirements = fetchRequirements
         self.preferences = preferences
         showsDeveloperSettings = preferences.bool(forKey: "showsDeveloperSettings")
-        updateChannel = preferences.string(forKey: "updateChannel").flatMap(UpdateChannel.init) ?? .stable
+        updateChannel = .stable
         self.isOnBattery = isOnBattery
         self.terminateLauncher = terminateLauncher
         super.init()
@@ -136,7 +136,7 @@ final class GraphicalLauncher: NSObject, NSApplicationDelegate, ObservableObject
     }
 
     func setUpdateChannel(_ channel: UpdateChannel) {
-        guard channel != updateChannel, canChangeChannel else { return }
+        guard channel == .stable, channel != updateChannel, canChangeChannel else { return }
         updateChannel = channel
         preferences.set(channel.rawValue, forKey: "updateChannel")
         #if ZKMACOS_PACKAGED
@@ -177,7 +177,7 @@ final class GraphicalLauncher: NSObject, NSApplicationDelegate, ObservableObject
     private let updateRequestID = UUID().uuidString
     private lazy var updater: SPUUpdater = {
         let driver = LauncherUpdateDriver(hostBundle: .main, delegate: nil)
-        driver.automaticUpdatesEnabled = { [weak self] in self?.updater.automaticallyChecksForUpdates == true }
+        driver.automaticUpdatesEnabled = { false }
         return SPUUpdater(hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
     }()
     private let feeds = UpdateFeedSelection()
@@ -265,11 +265,8 @@ final class GraphicalLauncher: NSObject, NSApplicationDelegate, ObservableObject
     }
 
     private func enableAutomaticDownloads() {
-        // Sparkle 2.10 stores skipped releases here. Automatic checks must reconsider them.
-        for key in ["SUSkippedVersion", "SUSkippedMajorVersion", "SUSkippedMajorSubreleaseVersion"] {
-            UserDefaults.standard.removeObject(forKey: key)
-        }
-        if !updater.automaticallyDownloadsUpdates { updater.automaticallyDownloadsUpdates = true }
+        // FRUIT requires explicit approval before installing updates.
+        updater.automaticallyDownloadsUpdates = false
     }
     #endif
 
@@ -814,7 +811,7 @@ extension GraphicalLauncher: SPUUpdaterDelegate {
     }
 
     func feedURLString(for updater: SPUUpdater) -> String? {
-        (updateChannel == .stable ? UpdateChannel.stableFeed : feeds.url).absoluteString
+        UpdateChannel.stableFeed.absoluteString
     }
 
     func updater(_ updater: SPUUpdater, willScheduleUpdateCheckAfterDelay delay: TimeInterval) {

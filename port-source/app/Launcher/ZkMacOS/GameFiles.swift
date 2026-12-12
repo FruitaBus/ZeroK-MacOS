@@ -158,7 +158,7 @@ struct GameFiles {
         """
         let link = NSTextField(labelWithAttributedString: NSAttributedString(
             string: "Report ZkMacOS issues on GitHub",
-            attributes: [.link: URL(string: "https://github.com/Neo-K-Labs/ZkMacOS/issues")!]
+            attributes: [.link: URL(string: "https://github.com/FruitaBus/ZeroK-MacOS/issues")!]
         ))
         link.isSelectable = true
         link.allowsEditingTextAttributes = true

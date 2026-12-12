@@ -519,7 +519,7 @@ extension CrashReporting {
         let alert = NSAlert()
         alert.messageText = crash ? "Send a macOS-port crash report?" : "Report a Bug"
         alert.informativeText = !canUpload
-            ? (Self.releaseBuild ? "Telemetry is disabled. You can still open a prefilled GitHub issue with build details." : "This is a development build. You can open a GitHub issue with local build details.")
+            ? (Self.releaseBuild ? "Telemetry is disabled. You can still open a prefilled GitHub issue with build details." : "Automatic reporting is disabled in FRUIT. You can open a GitHub issue with local build details.")
             : "Choose optional attachments for this report. These choices do not change your saved settings. Logs, replays and screenshots may contain names, chat or other private information. Configuration exports remove sensitive keys; review the files before sending. You will review the exact upload next. Sentry receives your connection IP; the report uses an anonymized IP value."
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 116))
         let initial = attachmentDefaults()
@@ -624,8 +624,10 @@ extension CrashReporting {
             environment += "\n" + ["game", "version", "map", "game_id", "frame", "game_seconds"].compactMap { key in game[key].map { "\(key): \($0)" } }.joined(separator: "\n")
         }
         var url = URLComponents(string: "https://github.com/FruitaBus/ZeroK-MacOS/issues/new")!
-        url.queryItems = [URLQueryItem(name: "template", value: "bug-report.yml"), URLQueryItem(name: "environment", value: environment),
-            URLQueryItem(name: "files", value: (id.map { "Sentry report ID: \($0)\n" } ?? "") + notes)]
+        url.queryItems = [
+            URLQueryItem(name: "title", value: "FRUIT bug report"),
+            URLQueryItem(name: "body", value: environment + "\n\n" + notes)
+        ]
         return url.url!
     }
 

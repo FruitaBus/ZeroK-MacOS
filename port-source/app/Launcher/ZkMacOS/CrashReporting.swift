@@ -5,13 +5,13 @@ import os
 // Read Apple's reports after a crash, rather than installing another crash handler
 // in the engine. Only a small, locally classified event ever leaves this machine.
 nonisolated final class CrashReporting: @unchecked Sendable {
-    #if ZKMACOS_RELEASE_REPORTING
+    #if CRASH_REPORT_TESTS && ZKMACOS_RELEASE_REPORTING
     static let releaseBuild = true
     #else
     static let releaseBuild = false
     #endif
-    static let dsn = "https://98da4a770fee05a7a1aa6502e809ba60@o4507833886834688.ingest.us.sentry.io/4512337894899712"
-    static let endpoint = URL(string: "https://o4507833886834688.ingest.us.sentry.io/api/4512337894899712/envelope/")!
+    static let dsn = "https://disabled@example.invalid/1"
+    static let endpoint = URL(string: "https://example.invalid/")!
     let data: URL
     let bundle: URL
     let defaults: UserDefaults
@@ -623,7 +623,7 @@ extension CrashReporting {
         if let game = match {
             environment += "\n" + ["game", "version", "map", "game_id", "frame", "game_seconds"].compactMap { key in game[key].map { "\(key): \($0)" } }.joined(separator: "\n")
         }
-        var url = URLComponents(string: "https://github.com/Neo-K-Labs/ZkMacOS/issues/new")!
+        var url = URLComponents(string: "https://github.com/FruitaBus/ZeroK-MacOS/issues/new")!
         url.queryItems = [URLQueryItem(name: "template", value: "bug-report.yml"), URLQueryItem(name: "environment", value: environment),
             URLQueryItem(name: "files", value: (id.map { "Sentry report ID: \($0)\n" } ?? "") + notes)]
         return url.url!

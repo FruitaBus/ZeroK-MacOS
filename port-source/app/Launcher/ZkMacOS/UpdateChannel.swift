@@ -4,7 +4,7 @@ import Foundation
 nonisolated enum UpdateChannel: String {
     case stable, preRelease
 
-    private static let releases = "https://github.com/Neo-K-Labs/ZkMacOS/releases"
+    private static let releases = "https://github.com/FruitaBus/ZeroK-MacOS/releases"
     static let stableFeed = URL(string: "\(releases)/latest/download/appcast.xml")!
     static let releaseList = URL(string: "https://api.github.com/repos/Neo-K-Labs/ZkMacOS/releases?per_page=30")!
 
@@ -29,23 +29,7 @@ nonisolated enum UpdateChannel: String {
     }
 
     static func discover() async -> URL {
-        guard let encoded = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
-              let key = Data(base64Encoded: encoded),
-              let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
-              let installed = Int(version) else { return stableFeed }
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForResource = 4
-        config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        let session = URLSession(configuration: config)
-        defer { session.invalidateAndCancel() }
-        return await preRelease.selectFeed(publicKey: key, installed: installed) { url in
-            let (data, response) = try await session.data(from: url)
-            guard (response as? HTTPURLResponse)?.statusCode == 200,
-                  response.url?.scheme == "https", data.count <= 2_000_000 else {
-                throw URLError(.badServerResponse)
-            }
-            return data
-        }
+        return stableFeed
     }
 
     // Bound discovery to one GitHub page and four recent candidate feeds. Publication
@@ -113,7 +97,7 @@ nonisolated enum UpdateChannel: String {
                   let enclosure = item.elements(forName: "enclosure").first,
                   let link = enclosure.attribute(forName: "url")?.stringValue,
                   let archive = URL(string: link), archive.scheme == "https", archive.host == "github.com",
-                  archive.path.hasSuffix("/ZkMacOS/releases/download/\(tag)/Zero-K-macOS-arm64.dmg"),
+                  archive.path.hasSuffix("/ZeroK-MacOS/releases/download/\(tag)/Zero-K-macOS-arm64.dmg"),
                   let encoded = enclosure.attribute(forLocalName: "edSignature", uri: namespace)?.stringValue,
                   Data(base64Encoded: encoded)?.count == 64 else { return nil }
             if let minimum = value("minimumSystemVersion") {

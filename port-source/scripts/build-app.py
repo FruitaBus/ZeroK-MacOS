@@ -12,22 +12,26 @@ import hashlib
 import base64
 from zipfile import ZipFile
 
+from build_identity import source_metadata
+
 root = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('bundle_libraries', Path(__file__).with_name('bundle-libraries.py'))
 libraries = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(libraries)
 build = root / 'build'
-dist = root / 'dist'
+dist = Path(os.environ.get('ZKMACOS_DIST_DIR', root / 'dist')).resolve()
 # Local builds without a key can run, but never start an unauthenticated updater.
-offline_rc = os.environ.get('FRUIT_OFFLINE_RC') == '1'
-fruit_data = os.environ.get('FRUIT_DECEMBER_DATA_DIR', '').strip()
-if offline_rc != bool(fruit_data):
-    raise ValueError('Set BOTH FRUIT_OFFLINE_RC=1 and FRUIT_DECEMBER_DATA_DIR for a bundled offline candidate.')
 public_key = os.environ.get('SPARKLE_PUBLIC_ED_KEY', '').strip()
-if offline_rc and public_key:
-    raise ValueError('Offline-only candidate must not advertise the production Sparkle update channel.')
 if public_key and len(base64.b64decode(public_key, validate=True)) != 32:
     raise ValueError('SPARKLE_PUBLIC_ED_KEY must be a base64-encoded 32-byte public key.')
+# FRUIT integration safety gate.
+if (public_key or os.environ.get('ZKMACOS_RELEASE_BUILD')
+        or os.environ.get('FRUIT_OFFLINE_RC')
+        or os.environ.get('FRUIT_DECEMBER_DATA_DIR')):
+    raise RuntimeError(
+        'Integration builds must remain local and unsigned by Sparkle.'
+    )
+
 dist.mkdir(exist_ok=True)
 running = subprocess.check_output(['ps', '-axo', 'comm='], text=True)
 if any(line.startswith(str(dist / 'Zero-K.app/Contents') + '/') for line in running.splitlines()):
@@ -101,40 +105,40 @@ sparkle = root / '.cache/sparkle-2.10.1'
 shutil.copytree(sparkle / 'Sparkle.framework', frameworks / 'Sparkle.framework', symlinks=True)
 copy(sparkle / 'LICENSE', resources / 'licenses/Sparkle-MIT.txt')
 launcher_object = build / 'Zero-K-launcher.o'
-# Production telemetry stays disabled until a project-owned destination is configured.
-reporting_flags = []
+is_release = os.environ.get('ZKMACOS_RELEASE_BUILD') == '1'
+release_flags = ['-D', 'ZKMACOS_RELEASE'] if is_release else []
+launcher = root / 'app/Launcher/ZkMacOS'
+launcher_sources = sorted(launcher.rglob('*.swift'))
 subprocess.run(['swiftc', '-O', '-g', '-whole-module-optimization', '-c',
                 '-module-cache-path', str(build / 'swift-cache'), '-target', 'arm64-apple-macos26.0',
                 '-framework', 'AppKit', '-F', str(frameworks), '-framework', 'Sparkle',
-                *reporting_flags, str(root / 'app/main.swift'), str(root / 'app/CrashReporting.swift'), '-o', str(launcher_object)], check=True)
+                '-D', 'ZKMACOS_PACKAGED', *release_flags, str(root / 'app/main.swift'),
+                *map(str, launcher_sources), '-o', str(launcher_object)], check=True)
 subprocess.run(['swiftc', '-target', 'arm64-apple-macos26.0', '-framework', 'AppKit', '-F', str(frameworks), '-framework', 'Sparkle',
                 '-Xlinker', '-rpath', '-Xlinker', '@loader_path/../Frameworks',
                 str(launcher_object), '-o', str(contents / 'MacOS/Zero-K')], check=True)
 subprocess.run(['dsymutil', str(contents / 'MacOS/Zero-K'), '-o', str(build / 'Zero-K.app.dSYM')], check=True)
-iconset = build / 'Zero-K.iconset'
-iconset.mkdir(exist_ok=True)
-icon = root / 'external/infrastructure/presskit/images/icon.png'
-for size in (16, 32, 128, 256, 512):
-    for density in (1, 2):
-        name = f'icon_{size}x{size}' + ('@2x' if density == 2 else '') + '.png'
-        pixels = str(size * density)
-        subprocess.run(['sips', '-z', pixels, pixels, str(icon), '--out', str(iconset / name)], check=True, capture_output=True)
-subprocess.run(['iconutil', '-c', 'icns', str(iconset), '-o', str(resources / 'Zero-K.icns')], check=True)
-version = os.environ.get('ZKMACOS_VERSION', '0.2.0' if offline_rc else '0.1.0')
-if offline_rc and version != '0.2.0':
-    raise ValueError('Offline v0.2.0 RC must use app version 0.2.0.')
+asset_info = stage.parent / 'asset-info.plist'
+subprocess.run(['xcrun', 'actool', '--compile', str(resources), '--platform', 'macosx',
+                '--minimum-deployment-target', '26.0', '--app-icon', 'AppIcon',
+                '--output-partial-info-plist', str(asset_info), str(launcher / 'Assets.xcassets')], check=True)
+(resources / 'AppIcon.icns').rename(resources / 'Zero-K.icns')
+version = os.environ.get('ZKMACOS_VERSION', '0.1.0')
 info = {'CFBundleExecutable': 'Zero-K', 'CFBundleIdentifier': 'org.zerok.macos', 'CFBundleName': 'Zero-K',
         'CFBundleDisplayName': 'Zero-K', 'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': version,
-        'CFBundleVersion': os.environ.get('ZKMACOS_BUILD_NUMBER', '2026120102' if offline_rc else '1'),
+        'CFBundleVersion': os.environ.get('ZKMACOS_BUILD_NUMBER', '1'),
         'LSMinimumSystemVersion': '26.0', 'NSHighResolutionCapable': True,
         'LSApplicationCategoryType': 'public.app-category.strategy-games', 'LSSupportsGameMode': True,
         'NSPrefersDisplaySafeAreaCompatibilityMode': False,
-        'LSArchitecturePriority': ['arm64'], 'LSUIElement': True, 'CFBundleIconFile': 'Zero-K.icns',
+        'LSArchitecturePriority': ['arm64'],
         'NSHumanReadableCopyright': 'Zero-K contributors; see Resources/licenses'}
+info.update(plistlib.loads(asset_info.read_bytes()))
+info['CFBundleIconFile'] = 'Zero-K.icns'
 if public_key:
     info.update({'SUFeedURL': 'https://github.com/FruitaBus/ZeroK-MacOS/releases/latest/download/appcast.xml',
                  'SUPublicEDKey': public_key, 'SUEnableAutomaticChecks': True,
-                 'SUAutomaticallyUpdate': False, 'SUVerifyUpdateBeforeExtraction': True,
+                 'SUAutomaticallyUpdate': False, 'SUScheduledCheckInterval': 3600,
+                 'SUVerifyUpdateBeforeExtraction': True,
                  'SURequireSignedFeed': True})
 (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
 for source, name in ((root / 'LICENSE', 'ZkMacOS-GPL.txt'),
@@ -143,8 +147,8 @@ for source, name in ((root / 'LICENSE', 'ZkMacOS-GPL.txt'),
                     (root / '.cache/steamworks-2025.164.1/LICENSE.txt', 'Steamworks.NET-MIT.txt'),
                     (engine_source / 'cont/fonts/COPYING', 'FreeSans-license.txt')):
     copy(source, resources / 'licenses' / name)
-copy(root / 'docs/THIRD-PARTY.md', resources / 'licenses/THIRD-PARTY.md')
-with tarfile.open(root / '.cache/mesa-26.3.0-rc1.tar.xz') as archive:
+copy(root / 'THIRD_PARTY.md', resources / 'licenses/THIRD-PARTY.md')
+with tarfile.open(root / '.cache/mesa-26.3.0.tar.xz') as archive:
     for member in archive.getmembers():
         parts = Path(member.name).parts[1:]
         if member.isfile() and (parts[:1] == ('licenses',) or parts == ('docs', 'license.rst')):
@@ -156,14 +160,18 @@ for name in ('LICENSE.txt', 'ThirdPartyNotices.txt'):
     copy(dotnet / name, resources / 'licenses' / ('dotnet-' + name))
 copy(root / 'sources.lock.json', resources / 'sources.lock.json')
 pins = json.loads((root / 'sources.lock.json').read_text())
-port_build = {'app_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
+port_build = {**source_metadata(root, os.environ),
               'app_version': version, 'app_build': info['CFBundleVersion'],
               'engine_version': pins['recoil']['engine_version']}
-port_build['build_kind'] = 'release' if os.environ.get('ZKMACOS_RELEASE_BUILD') == '1' else 'development'
-port_build['telemetry'] = 'disabled'
+port_build['build_kind'] = 'release' if is_release else 'development'
 for name in ('recoil', 'chobby', 'infrastructure'):
     port_build[name + '_commit'] = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=root / 'external' / name, text=True).strip()
+client_manifest = build / 'client-build.json'
+if client_manifest.is_file():
+    client_build = json.loads(client_manifest.read_text())
+    port_build['chobby_version'] = client_build['menu'].removeprefix('Chobby ')
+    port_build['chobby_commit'] = client_build['sources']['chobby']['commit']
 (resources / 'port-build.json').write_text(json.dumps(port_build, indent=2) + '\n')
 copy(root / 'assets.lock.json', resources / 'assets.lock.json')
 inventory = []
@@ -193,12 +201,6 @@ for package in packages:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(archive.read(name))
 (resources / 'native-dependencies.json').write_text(json.dumps(inventory, indent=2) + '\n')
-if offline_rc:
-    # Copy only verified December game objects, never the maintainer's settings.
-    import runpy
-    seed = runpy.run_path(str(root / 'scripts/seed-fruit-december.py'))['seed']
-    manifest = seed(Path(fruit_data), resources)
-    print('Bundled offline December game:', manifest['objects'], 'Rapid pool objects')
 copy(build / 'client-build.json', resources / 'client-build.json')
 subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(stage)], check=True)
 subprocess.run(['codesign', '--verify', '--deep', '--strict', str(stage)], check=True)

@@ -4,13 +4,13 @@ import Foundation
 // Read Apple's reports after a crash, rather than installing another crash handler
 // in the engine. Only a small, locally classified event ever leaves this machine.
 final class CrashReporting {
-    #if ZKMACOS_RELEASE_REPORTING
+    #if CRASH_REPORT_TESTS && ZKMACOS_RELEASE_REPORTING
     static let releaseBuild = true
     #else
     static let releaseBuild = false
     #endif
-    static let dsn = "https://98da4a770fee05a7a1aa6502e809ba60@o4507833886834688.ingest.us.sentry.io/4512337894899712"
-    static let endpoint = URL(string: "https://o4507833886834688.ingest.us.sentry.io/api/4512337894899712/envelope/")!
+    static let dsn = "https://test@example.invalid/1"
+    static let endpoint = URL(string: "https://example.invalid/api/1/envelope/")!
     let data: URL
     let bundle: URL
     let defaults: UserDefaults
@@ -440,7 +440,7 @@ extension CrashReporting {
         let alert = NSAlert()
         alert.messageText = crash ? "Send a macOS-port crash report?" : "Report a Bug"
         alert.informativeText = disabled
-            ? (Self.releaseBuild ? "Telemetry is disabled for this run. No Sentry upload is possible. You can still open a prefilled GitHub issue. Restart after changing Disable All Telemetry to re-enable uploads." : "This is a development build. Sentry uploads and crash-report prompts are disabled. You can still open a GitHub issue with local build details.")
+            ? (Self.releaseBuild ? "Telemetry is disabled for this run. No Sentry upload is possible. You can still open a prefilled GitHub issue. Restart after changing Disable All Telemetry to re-enable uploads." : "F.R.U.I.T. crash-report uploads and automatic crash-report prompts are disabled. You can still open a GitHub issue with local build details.")
             : "Choose optional attachments for this report. These choices do not change your saved settings. Logs, replays and screenshots may contain names, chat or other private information. Configuration exports remove sensitive keys; review the files before sending. You will review the exact upload next. Sentry receives your connection IP; the report uses an anonymized IP value."
         let view = NSView(frame: NSRect(x: 0, y: 0, width: 420, height: 116))
         let initial = attachmentDefaults()
@@ -534,9 +534,9 @@ extension CrashReporting {
         if let game = match ?? gameContext(incident: incident) {
             environment += "\n" + ["game", "version", "map", "game_id", "frame", "game_seconds"].compactMap { key in game[key].map { "\(key): \($0)" } }.joined(separator: "\n")
         }
-        var url = URLComponents(string: "https://github.com/smallketchup82/ZkMacOS/issues/new")!
-        url.queryItems = [URLQueryItem(name: "template", value: "bug-report.yml"), URLQueryItem(name: "environment", value: environment),
-            URLQueryItem(name: "files", value: (id.map { "Sentry report ID: \($0)\n" } ?? "") + notes)]
+        var url = URLComponents(string: "https://github.com/FruitaBus/ZeroK-MacOS/issues/new")!
+        url.queryItems = [URLQueryItem(name: "title", value: "macOS port bug report"),
+            URLQueryItem(name: "body", value: "## Problem\nDescribe the problem here.\n\n## Environment\n" + environment + "\n\n## Attachments / notes\n" + (id.map { "Report ID: \($0)\n" } ?? "") + notes)]
         return url.url!
     }
 

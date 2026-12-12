@@ -23,7 +23,7 @@ def replace_once(source, old, new, label):
     return source.replace(old, new, 1)
 
 
-def main():
+def patch_edits():
     files = {
         "rts/Rendering/Shaders/Shader.cpp": [],
         "cont/base/springcontent/shaders/GLSL/GroundDecalsVertProg.glsl": [],
@@ -124,15 +124,23 @@ def main():
         "direct ground-plate fragment shading",
     ))
 
+    return files
+
+
+def patched_text(source, edits, relative_path):
+    for old, new, label in edits:
+        source = replace_once(source, old, new, f"{relative_path}: {label}")
+    return source
+
+
+def main():
+    files = patch_edits()
     # Check all expected anchors before writing any source files.
     updates = {}
     for relative_path, edits in files.items():
         path = RECOIL / relative_path
         source = path.read_text()
-        patched = source
-        for old, new, label in edits:
-            patched = replace_once(patched, old, new, f"{relative_path}: {label}")
-        updates[path] = patched
+        updates[path] = patched_text(source, edits, relative_path)
 
     for path, patched in updates.items():
         if path.read_text() != patched:

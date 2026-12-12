@@ -51,28 +51,44 @@ def check_key(private_key, public_key):
         raise ValueError('Private-key backup does not match SPARKLE_PUBLIC_ED_KEY. Reuse the production signing key.')
 
 
-def check_source(path, revision, *, allow_uninitialized=False):
-    """A release uses clean fork commits and exactly their recorded submodules."""
+def check_source(path, revision, *, allow_uninitialized=False, graphics_patch=False, require_patched=False):
+    """Require pinned sources; only permit the exact tracked graphics patch."""
     actual = subprocess.check_output(['git', '-C', str(path), 'rev-parse', 'HEAD'], text=True).strip()
     if actual != revision:
         raise ValueError(f'{path}: checkout is not at its release pin.')
-    changes = subprocess.check_output(['git', '-C', str(path), 'status', '--porcelain',
-                                       '--untracked-files=all', '--ignore-submodules=none'], text=True).strip()
-    if changes:
-        raise ValueError(f'{path}: uncommitted source or submodule changes:\n' + changes)
+    changes = subprocess.check_output(['git', '-C', str(path), 'status', '--porcelain=v1', '-z',
+                                       '--untracked-files=all', '--ignore-submodules=none'])
+    expected_changes = set()
+    if graphics_patch:
+        recipe = runpy.run_path(str(ROOT / 'scripts/apply-recoil-graphics-fixes.py'))
+        for name, edits in recipe['patch_edits']().items():
+            original = subprocess.check_output(['git', '-C', str(path), 'show', f'{revision}:{name}'])
+            # Match the patcher's text-mode reads and writes exactly.
+            text = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+            patched = recipe['patched_text'](text, edits, name).encode('utf-8')
+            actual_bytes = (path / name).read_bytes()
+            if actual_bytes == patched:
+                if patched != original:
+                    expected_changes.add((' M ' + name).encode('utf-8'))
+            elif actual_bytes != original or require_patched:
+                raise ValueError(f'{path}: {name} does not match the pinned graphics patch.')
+    actual_changes = set(changes.split(b'\0')) - {b''}
+    if actual_changes != expected_changes:
+        raise ValueError(f'{path}: uncommitted source or submodule changes:\n' + changes.decode('utf-8', errors='replace').replace('\0', '\n'))
     modules = subprocess.check_output(['git', '-C', str(path), 'submodule', 'status', '--recursive'], text=True)
     for line in modules.splitlines():
         if line.startswith(('+', 'U')) or (line.startswith('-') and not allow_uninitialized):
             raise ValueError(f'{path}: submodule does not match its committed revision: ' + line)
 
 
-def check_sources(*, allow_missing=False):
+def check_sources(*, allow_missing=False, require_patched=False):
     pins = json.loads((ROOT / 'sources.lock.json').read_text())
     for name, item in pins.items():
         path = ROOT / 'external' / name
         if allow_missing and not (path / '.git').exists():
             continue
-        check_source(path, item['revision'], allow_uninitialized=allow_missing)
+        check_source(path, item['revision'], allow_uninitialized=allow_missing,
+                     graphics_patch=(name == 'recoil'), require_patched=(name == 'recoil' and require_patched))
 
 
 def preflight(args):
@@ -84,14 +100,15 @@ def preflight(args):
         raise ValueError('GitHub CLI is not authenticated. Run gh auth login, then retry.')
     if subprocess.check_output(['uname', '-m'], text=True).strip() != 'arm64' or sys.platform != 'darwin':
         raise ValueError('Local releases require an Apple Silicon Mac.')
-    if subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip() != 'main':
-        raise ValueError('Switch to main before creating a release.')
+    branch = subprocess.check_output(['git', 'branch', '--show-current'], text=True).strip()
+    if branch != 'main' and not (args.check and branch == 'sparkle-production-bootstrap'):
+        raise ValueError('Switch to main before creating a release; the Sparkle branch allows --check only.')
     if subprocess.check_output(['git', 'status', '--porcelain'], text=True).strip():
         raise ValueError('Commit and push the working-tree changes before creating a release.')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
-    remote = github(f'repos/{REPOSITORY}/commits/main')['sha']
+    remote = github(f'repos/{REPOSITORY}/commits/{branch}')['sha']
     if commit != remote:
-        raise ValueError('Local main must match GitHub main. Push or pull before releasing.')
+        raise ValueError('Local branch must match GitHub. Push or pull before releasing.')
     if args.notes_file and not args.notes_file.is_file():
         raise ValueError('Release notes file does not exist: ' + str(args.notes_file))
     public_key = os.environ.get('SPARKLE_PUBLIC_ED_KEY') or subprocess.check_output(
@@ -232,7 +249,7 @@ def main():
         # Recheck before uploading: the draft must describe the code that was built.
         if subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() != commit or subprocess.check_output(['git', 'status', '--porcelain'], text=True).strip():
             raise ValueError('Source changed during the build. Artifacts retained; no release uploaded.')
-        check_sources()
+        check_sources(require_patched=True)
         display.step(7, 'Finish local artifacts' if args.prepare_only else 'Create the GitHub draft and open its editor')
         if args.prepare_only:
             display.console.print('Signed artifacts are ready in dist/. No release created.', markup=False)

@@ -27,6 +27,13 @@ from build_progress import BuildProgress, ROOT, open_iterm
 REPOSITORY = 'FruitaBus/ZeroK-MacOS'
 ASSET = 'Zero-K-macOS-arm64.dmg'
 SPARKLE = 'http://www.andymatuschak.org/xml-namespaces/sparkle'
+# The distributed offline December RC used this CFBundleVersion without an appcast.
+LEGACY_BUILD_FLOOR = 2026120102
+
+
+def next_build_number(versions):
+    """Do not regress below the installed December candidate or any signed feed."""
+    return str(max([LEGACY_BUILD_FLOOR, *map(int, versions)]) + 1)
 
 
 def github(endpoint):
@@ -95,7 +102,7 @@ def preflight(args):
     releases = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
                          f'repos/{REPOSITORY}/releases?per_page=100'], text=True))
     # Count drafts too: two prepared releases must never share an updater build number.
-    build_number = 0
+    versions = []
     for release in (release for page in releases for release in page):
         feed = next((asset for asset in release['assets'] if asset['name'] == 'appcast.xml'), None)
         if feed:
@@ -104,9 +111,9 @@ def preflight(args):
             version = ET.fromstring(xml).findtext('channel/item/{' + SPARKLE + '}version')
             if not version or not version.isdecimal():
                 raise ValueError('Published appcast has an unsupported build number; inspect it before releasing.')
-            build_number = max(build_number, int(version))
+            versions.append(version)
     check_sources(allow_missing=True)
-    return commit, tag, str(build_number + 1), public_key, private_key
+    return commit, tag, next_build_number(versions), public_key, private_key
 
 
 def run_checks(display):

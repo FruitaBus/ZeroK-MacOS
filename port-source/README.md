@@ -16,7 +16,7 @@ The December Zero-K v1.14.10.3 game and macOS compatibility fixes have been test
 To reproduce the offline candidate from the development checkout and an already patched local game cache, see [the v0.2.0 release gate](../docs/FRUIT-v0.2.0-release-gate.md) and run `bash scripts/build-fruit-v020-offline.sh`. This script fails closed if patches or game data are missing and does not publish artifacts. Do **not** use modified game content in multiplayer. A production Sparkle-signed, multiplayer-safe public release still requires separate validation.
 
 # ⚠️ READ BEFORE PLAYING ⚠️ 
-> 1. **DO NOT send ZkMacOS bug reports to the official Zero-K developers. [File issues in this repository](https://github.com/smallketchup82/ZkMacOS/issues) instead.**
+> 1. **DO NOT send ZkMacOS bug reports to the official Zero-K developers. [File issues in this repository](https://github.com/FruitaBus/ZeroK-MacOS/issues) instead.**
 > 2. **ZkMacOS is a third-party client. It is not endorsed by or officially supported by the Zero-K developers.**
 > 3. **This port is built on experimental technology and has not been thoroughly tested. Bugs and breakage are to be expected. Understand that risk before putting Elo on the line in a ranked game. If you choose to play using ZkMacOS and your client crashes during a game, that is entirely your fault. You accept responsibility for the resulting loss or rating change.**
 
@@ -67,15 +67,7 @@ an optional convenience covered below it in the installation guide.
 
 ## Privacy
 
-The macOS port adds Sentry error and crash logging. **Automatic crash reporting
-is enabled by default in release builds; automatic error reporting is off by
-default.** Telemetry is used **only to fix bugs and crashes**.
-
-You can customize reporting and optional attachments in **Settings → Telemetry**,
-or fully disable it with **Disable All Telemetry** (requires restarting the app).
-Local development builds never upload to Sentry. See the
-[Telemetry guide](https://github.com/smallketchup82/ZkMacOS/wiki/Telemetry) for
-collected data, attachment choices, and privacy details.
+F.R.U.I.T. builds disable automatic and manual Sentry uploads until a project-owned reporting destination is configured. The inherited telemetry UI may still be visible, but it cannot enable network crash-report uploads. Manual bug reports can open a prefilled issue in the FruitaBus repository for review before submission. Upstream documentation describes the original port, not this fork's telemetry policy.
 
 ## AI disclosure
 

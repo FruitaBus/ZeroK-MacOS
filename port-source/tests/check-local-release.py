@@ -24,6 +24,11 @@ spec.loader.exec_module(release)
 
 
 class LocalReleaseChecks(unittest.TestCase):
+    def test_sparkle_build_numbers_exceed_legacy_and_existing_feeds(self):
+        self.assertEqual(release.next_build_number([]), '2026120103')
+        self.assertEqual(release.next_build_number(['1', '42']), '2026120103')
+        self.assertEqual(release.next_build_number(['2026120103', '2026120109']), '2026120110')
+
     def test_only_the_matching_production_key_is_accepted(self):
         key = Ed25519PrivateKey.generate()
         secret = base64.b64encode(key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode()

@@ -109,10 +109,12 @@ class LocalReleaseChecks(unittest.TestCase):
                 path = source / name
                 path.write_text(recipe['patched_text'](path.read_text(), edits, name))
             release.check_source(source, revision, graphics_patch=True, require_patched=True)
+            approved_bytes = path.read_bytes()
             path.write_text(path.read_text() + 'unapproved change\n')
             with self.assertRaisesRegex(ValueError, 'pinned graphics patch'):
                 release.check_source(source, revision, graphics_patch=True)
-            path.write_text(recipe['patched_text'](git('show', f'{revision}:{name}') + '\n', edits, name))
+            # Preserve shader whitespace and exact line endings when restoring.
+            path.write_bytes(approved_bytes)
             (source / 'other.txt').write_text('unapproved change\n')
             with self.assertRaisesRegex(ValueError, 'uncommitted source'):
                 release.check_source(source, revision, graphics_patch=True)

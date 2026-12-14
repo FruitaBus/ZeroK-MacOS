@@ -1,0 +1,28 @@
+name: Standalone Weather 0.7.6 prerelease
+on:
+  push:
+    branches: ['release/weather-v0.7.6']
+    paths: ['.github/workflows/weather-076.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'FruitaBus/ZeroK-MacOS' && github.event.before == '31598b9dcb509620425bde618e9e4584f7a7d23e'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify and publish only the pinned weather build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: FruitaBus/ZeroK-MacOS
+          TARGET: 31598b9dcb509620425bde618e9e4584f7a7d23e
+        run: |
+          set -euo pipefail
+          for file in FRUIT-Weather-v0.7.6.sdz FRUIT-Weather-v0.7.6-SHA256SUMS.txt README.md; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/Mods/Weather/$file?ref=$TARGET" > "$file"
+          done
+          echo 'd4c56431e62c69249c9f802a6f2ad0a116054384a15075bd3f3e94847ea3833f  FRUIT-Weather-v0.7.6.sdz' | sha256sum -c -
+          sha256sum -c FRUIT-Weather-v0.7.6-SHA256SUMS.txt
+          unzip -tq FRUIT-Weather-v0.7.6.sdz
+          sed -i 's|](./FRUIT-Weather-v0.7.6.sdz)|](https://github.com/FruitaBus/ZeroK-MacOS/releases/download/weather-v0.7.6/FRUIT-Weather-v0.7.6.sdz)|' README.md
+          gh release create weather-v0.7.6 --target "$TARGET" --prerelease --latest=false --title "FRUIT Weather v0.7.6 · Solo playtest" --notes-file README.md FRUIT-Weather-v0.7.6.sdz FRUIT-Weather-v0.7.6-SHA256SUMS.txt

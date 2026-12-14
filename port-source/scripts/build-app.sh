@@ -22,7 +22,7 @@ step 3 "Build Mesa graphics libraries (reuse cache when unchanged)"
 if [ ! -f build/mesa/lib/libEGL.1.dylib ] || \
 	[ "$(cat build/mesa/.zk-build-inputs.sha256 2>/dev/null || true)" != "$MESA_CONFIGURATION" ]; then
 	mkdir -p build/mesa-work
-	cp .cache/mesa-26.3.0-rc1.tar.xz build/mesa-work/mesa-26.3.0-rc1.tar
+	cp .cache/mesa-26.3.0.tar.xz build/mesa-work/mesa-26.3.0.tar
 	cp .cache/mesa-libclc-22.1.8.3.tar.bz2 build/mesa-work/
 	bash scripts/build-mesa.sh "$ROOT/build/mesa-work" "$ROOT/build/mesa" 2>&1 | tee build/logs/mesa.log
 fi
@@ -61,7 +61,8 @@ dotnet publish external/infrastructure/ChobbyLauncher/ChobbyLauncher.Mac.csproj 
 	-p:DebugType=None -p:DebugSymbols=false 2>&1 | tee build/logs/helper-build.log
 cp "$ZEROK_STEAM_LIBRARY" build/client-arm64/libsteam_api.dylib
 step 8 "Package and sign Zero-K.app"
+export ZKMACOS_DIST_DIR="${ZKMACOS_DIST_DIR:-$ROOT/dist}"
 MESA_PREFIX="$ROOT/build/mesa" uv run --no-project --python python3 python scripts/build-app.py 2>&1 | tee build/logs/package.log
 step 9 "Audit architecture, dependencies, signatures and engine version"
-uv run --no-project --python python3 python scripts/audit-app.py | tee build/logs/app-audit.json
-echo "Built $ROOT/dist/Zero-K.app"
+uv run --no-project --python python3 python scripts/audit-app.py "$ZKMACOS_DIST_DIR/Zero-K.app" | tee build/logs/app-audit.json
+echo "Built $ZKMACOS_DIST_DIR/Zero-K.app"

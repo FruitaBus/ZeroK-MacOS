@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.repository == 'FruitaBus/ZeroK-MacOS' && github.event.before == '31598b9dcb509620425bde618e9e4584f7a7d23e'
+    if: github.repository == 'FruitaBus/ZeroK-MacOS' && github.event.before == 'e566ae8a8623e585e71d912c7f182cbda28f7bf5'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -19,7 +19,8 @@ jobs:
         run: |
           set -euo pipefail
           for file in FRUIT-Weather-v0.7.6.sdz FRUIT-Weather-v0.7.6-SHA256SUMS.txt README.md; do
-            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/Mods/Weather/$file?ref=$TARGET" > "$file"
+            blob=$(gh api "repos/$GH_REPO/contents/Mods/Weather/$file?ref=$TARGET" --jq .sha)
+            gh api "repos/$GH_REPO/git/blobs/$blob" --jq .content | base64 -d > "$file"
           done
           echo 'd4c56431e62c69249c9f802a6f2ad0a116054384a15075bd3f3e94847ea3833f  FRUIT-Weather-v0.7.6.sdz' | sha256sum -c -
           sha256sum -c FRUIT-Weather-v0.7.6-SHA256SUMS.txt

@@ -101,7 +101,8 @@ sparkle = root / '.cache/sparkle-2.10.1'
 shutil.copytree(sparkle / 'Sparkle.framework', frameworks / 'Sparkle.framework', symlinks=True)
 copy(sparkle / 'LICENSE', resources / 'licenses/Sparkle-MIT.txt')
 launcher_object = build / 'Zero-K-launcher.o'
-reporting_flags = ['-D', 'ZKMACOS_RELEASE_REPORTING'] if os.environ.get('ZKMACOS_RELEASE_BUILD') == '1' else []
+# Production telemetry stays disabled until a project-owned destination is configured.
+reporting_flags = []
 subprocess.run(['swiftc', '-O', '-g', '-whole-module-optimization', '-c',
                 '-module-cache-path', str(build / 'swift-cache'), '-target', 'arm64-apple-macos26.0',
                 '-framework', 'AppKit', '-F', str(frameworks), '-framework', 'Sparkle',
@@ -158,7 +159,8 @@ pins = json.loads((root / 'sources.lock.json').read_text())
 port_build = {'app_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip(),
               'app_version': version, 'app_build': info['CFBundleVersion'],
               'engine_version': pins['recoil']['engine_version']}
-port_build['build_kind'] = 'release' if reporting_flags else 'development'
+port_build['build_kind'] = 'release' if os.environ.get('ZKMACOS_RELEASE_BUILD') == '1' else 'development'
+port_build['telemetry'] = 'disabled'
 for name in ('recoil', 'chobby', 'infrastructure'):
     port_build[name + '_commit'] = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=root / 'external' / name, text=True).strip()

@@ -173,7 +173,7 @@ func showStartupWarning(in data: URL) throws {
     """
     let link = NSTextField(labelWithAttributedString: NSAttributedString(
         string: "Report ZkMacOS issues on GitHub",
-        attributes: [.link: URL(string: "https://github.com/smallketchup82/ZkMacOS/issues")!]
+        attributes: [.link: URL(string: "https://github.com/FruitaBus/ZeroK-MacOS/issues")!]
     ))
     link.isSelectable = true
     link.allowsEditingTextAttributes = true

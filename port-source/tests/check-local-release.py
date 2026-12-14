@@ -7,6 +7,7 @@ import base64
 import importlib.util
 import json
 import os
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,11 @@ spec.loader.exec_module(release)
 
 
 class LocalReleaseChecks(unittest.TestCase):
+    def test_sparkle_build_numbers_exceed_legacy_and_existing_feeds(self):
+        self.assertEqual(release.next_build_number([]), '2026120103')
+        self.assertEqual(release.next_build_number(['1', '42']), '2026120103')
+        self.assertEqual(release.next_build_number(['2026120103', '2026120109']), '2026120110')
+
     def test_only_the_matching_production_key_is_accepted(self):
         key = Ed25519PrivateKey.generate()
         secret = base64.b64encode(key.private_bytes(Encoding.Raw, PrivateFormat.Raw, NoEncryption())).decode()
@@ -79,6 +85,43 @@ class LocalReleaseChecks(unittest.TestCase):
             (source / 'surprise.lua').write_text('untracked feature\n')
             with self.assertRaisesRegex(ValueError, 'uncommitted source'):
                 release.check_source(source, revision)
+
+    def test_graphics_patch_is_exact_and_unrelated_edits_fail(self):
+        recipe = runpy.run_path(str(root / 'scripts/apply-recoil-graphics-fixes.py'))
+        edits_by_file = recipe['patch_edits']()
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            def git(*args):
+                return subprocess.check_output(['git', '-C', str(source), *args], text=True).strip()
+            git('init', '-q')
+            for name, edits in edits_by_file.items():
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('\n\n'.join(old for old, _, _ in edits) + '\n')
+            (source / 'other.txt').write_text('original\n')
+            git('add', '.')
+            git('-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'base')
+            revision = git('rev-parse', 'HEAD')
+            release.check_source(source, revision, graphics_patch=True)
+            with self.assertRaisesRegex(ValueError, 'pinned graphics patch'):
+                release.check_source(source, revision, graphics_patch=True, require_patched=True)
+            for name, edits in edits_by_file.items():
+                path = source / name
+                path.write_text(recipe['patched_text'](path.read_text(), edits, name))
+            release.check_source(source, revision, graphics_patch=True, require_patched=True)
+            approved_bytes = path.read_bytes()
+            path.write_text(path.read_text() + 'unapproved change\n')
+            with self.assertRaisesRegex(ValueError, 'pinned graphics patch'):
+                release.check_source(source, revision, graphics_patch=True)
+            # Preserve shader whitespace and exact line endings when restoring.
+            path.write_bytes(approved_bytes)
+            (source / 'other.txt').write_text('unapproved change\n')
+            with self.assertRaisesRegex(ValueError, 'uncommitted source'):
+                release.check_source(source, revision, graphics_patch=True)
+            git('checkout', '--', 'other.txt')
+            git('add', name)
+            with self.assertRaisesRegex(ValueError, 'uncommitted source'):
+                release.check_source(source, revision, graphics_patch=True)
 
     def test_source_fetcher_checks_out_pin_and_preserves_developer_edits(self):
         spec = importlib.util.spec_from_file_location('fetch_sources', root / 'scripts/fetch-sources.py')

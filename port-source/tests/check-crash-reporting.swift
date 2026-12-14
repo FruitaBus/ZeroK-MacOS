@@ -81,7 +81,7 @@ struct CrashReportChecks {
             precondition(development.disabled)
             _ = development.queue.sync { development.send(["message": "must never send from dev"], key: "dev") }
             precondition(ReportTransport.requests == 0)
-            print("Development builds cannot send Sentry reports")
+            print("Builds without test-only reporting cannot send reports")
             return
         }
         write(1)
@@ -131,20 +131,9 @@ struct CrashReportChecks {
         precondition(reporter.reportFiles(Set(["Replay"]), incident: now).bytes.isEmpty)
         let url = reporter.issueURL(incident: now, id: "test-event-id", notes: "replay.sdfz")
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!
-        precondition(query.first { $0.name == "template" }?.value == "bug-report.yml")
-        precondition(query.first { $0.name == "environment" }!.value!.contains("Test mod"))
-        precondition(query.first { $0.name == "files" }!.value!.contains("test-event-id"))
-        if CommandLine.arguments.contains("--live-sentry") {
-            write(0)
-            let live = CrashReporting(data: directory, defaults: defaults)
-            _ = live.queue.sync {
-                live.send(["message": "ZkMacOS attachment verification", "level": "error",
-                           "environment": "development", "tags": ["verification": "synthetic-transport-test"]], key: "live-verification",
-                          prepared: ReportFiles(bytes: ["verification.txt": Data("Synthetic attachment verification".utf8)]))
-            }
-            precondition((defaults.stringArray(forKey: "MacOSReportedIncidents") ?? []).contains("live-verification"))
-            print("Sentry accepted the explicitly marked synthetic verification event")
-        }
+        precondition(url.host == "github.com" && url.path == "/FruitaBus/ZeroK-MacOS/issues/new")
+        precondition(query.first { $0.name == "body" }!.value!.contains("Test mod"))
+        precondition(query.first { $0.name == "body" }!.value!.contains("test-event-id"))
         print("Crash attribution, privacy, restart-latched disable and transport checks passed")
     }
 }
